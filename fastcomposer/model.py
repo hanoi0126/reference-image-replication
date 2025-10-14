@@ -756,29 +756,38 @@ class DifferentiableEssentialLossAdapter(nn.Module):
     ) -> torch.Tensor:
         """
         image1, image2: (B, C, H, W) のテンソルとして与える。
-        それぞれの画像に対して、0～350度を10度刻みで回転させた画像群から
+        それぞれの画像に対して、ランダムな角度で回転させた画像群から
         埋め込みを計算し、平均埋め込み同士のコサイン類似度から Essential Loss を算出する。
 
         Loss = mean[1 - cosine_similarity( avg_embedding(image1), avg_embedding(image2) )]
         """
-        # 回転角のリスト（0, 10, 20, ..., 350）
-        angles = torch.arange(0, 360, 10, device=image1.device, dtype=torch.float32)
+        num_angles = 10  # ランダムな回転の回数
         embeddings1 = []
         embeddings2 = []
-        self.embedding_model.eval()  # NOTE: 全体の影響を受けるのでここで毎回 eval にする
-        # 各角度ごとに回転画像を生成し、埋め込みを計算
-        for angle in angles:
-            # differentiable_rotate は (B, C, H, W) を返す
-            rotated1 = differentiable_rotate(image1, angle)
-            rotated2 = differentiable_rotate(image2, angle)
+        self.embedding_model.eval()  # 毎回 eval にする（全体への影響を考慮）
+
+        for _ in range(num_angles):
+            # image1 と image2 それぞれ独立にランダムな角度を生成（[0, 360) 度）
+            angle1 = (
+                torch.rand(1, device=image1.device, dtype=torch.float32).item() * 360.0
+            )
+            angle2 = (
+                torch.rand(1, device=image2.device, dtype=torch.float32).item() * 360.0
+            )
+
+            rotated1 = differentiable_rotate(image1, angle1)
+            rotated2 = differentiable_rotate(image2, angle2)
+
             emb1 = self.embedding_model(rotated1)  # 例: (B, embed_dim)
             emb2 = self.embedding_model(rotated2)
             embeddings1.append(emb1)
             embeddings2.append(emb2)
-        # 複数角度分の埋め込みをスタックして平均（角度軸で平均）
+
+        # 各画像に対して、複数回分の回転埋め込みの平均を計算
         avg_embedding1 = torch.stack(embeddings1, dim=0).mean(dim=0)  # (B, embed_dim)
         avg_embedding2 = torch.stack(embeddings2, dim=0).mean(dim=0)  # (B, embed_dim)
-        # 各サンプルごとにコサイン類似度を計算
+
+        # 各サンプルごとにコサイン類似度を計算し、loss を算出
         cosine_sim = F.cosine_similarity(
             avg_embedding1, avg_embedding2, dim=1
         )  # (B,) [-1, 1]

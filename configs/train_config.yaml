@@ -4,12 +4,12 @@ output_dir: outputs/${now_dir}
 logging_dir: outputs/${now_dir}/logs
 
 # training options
-face_separation: True
-face_separation_weight: 1e-3
-face_separation_delta: 0.7
+face_separation: False
+face_separation_weight: 10.0
+face_separation_delta: 0.1
 
 essential_loss: True
-essential_loss_weight: 100
+essential_loss_weight: 0.1
 
 
 
