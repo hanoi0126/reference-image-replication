@@ -1,73 +1,105 @@
-# PersonalizedImageGeneration
+# Replication-Effect-Mitigation
 
-## 概要
-- [FastComposer](https://github.com/mit-han-lab/fastcomposer) をベースに追加学習を行い、「複製効果」を抑制するための手法を提案する
-- 複製効果を判定するための評価機構の提供
+Official implementation of "Improving Reference Image Replication for Tuning-Free Personalized Image Generation"
 
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Setup
+## 📖 Overview
 
+This repository contains the implementation of our paper accepted at IPSJ Journal (情報処理学会論文誌 Vol.67 No.1, Jan. 2026).
 
-### Local でのセットアップ方法
+We address the **copy-paste effect** in Tuning-Free personalized image generation, where reference image details are excessively replicated. Our method introduces two novel loss functions:
 
-1. リポジトリをクローン
+- **Face Separation Loss**: Penalizes excessively small pixel differences in facial regions
+- **Essential Loss**: Extracts robust identity features through multi-angle rotation and feature aggregation
+
+### Key Features
+- ✅ Reduces replication effect while preserving subject identity
+- ✅ Tuning-free approach - no per-subject fine-tuning required
+- ✅ Novel evaluation metric: **Replication Rate (RR)** using VLM
+- ✅ Built on FastComposer architecture
+
+## 🎯 Results
+
+| Model | Replication Rate (↓) | Identity Preservation (↑) | Prompt Consistency (↑) |
+|-------|---------------------|--------------------------|----------------------|
+| Base Model | 85.15% | 0.577 | 0.161 |
+| + Face Sep Loss | 77.35% | 0.566 | 0.152 |
+| + Essential Loss | 79.65% | 0.578 | 0.154 |
+
+## 🚀 Installation
+
 ```bash
-$ git clone git@github.com:hanoi0126/PersonalizedImageGeneration.git
-$ cd PersonalizedImageGeneration
+# Clone the repository
+git clone https://github.com/hanoi0126/Replication-Effect-Mitigation.git
+cd Replication-Effect-Mitigation
+
+# Install dependencies
+pip install -r requirements.txt
 ```
 
-2. Docker の起動
-- `run.sh` には `-g` / `-a` のどちらかを渡す必要があり、`-g` には使用する GPU のインデックス番号も渡す
+## 💻 Usage
+
+### Training
+
 ```bash
-$ bash scripts/docker_build.sh  # docker build
-$ bash scripts/docker_run.sh -g 0  # docker run
+# Train with Face Separation Loss
+python train.py \
+  --model_path "mit-han-lab/fastcomposer" \
+  --dataset_path "path/to/ffhq-fastcomposer" \
+  --loss_type "face_separation" \
+  --lambda_face 1.0 \
+  --delta 0.01 \
+  --output_dir "./outputs/face_sep"
+
+# Train with Essential Loss
+python train.py \
+  --model_path "mit-han-lab/fastcomposer" \
+  --dataset_path "path/to/ffhq-fastcomposer" \
+  --loss_type "essential" \
+  --lambda_et 1.0 \
+  --output_dir "./outputs/essential"
 ```
 
-3. Docker にアタッチして環境に入り、ライブラリのインストール
+### Inference
+
 ```bash
-root@xxxxxxxxxxxx: poetry install --no-root
+python generate.py \
+  --model_path "./outputs/face_sep" \
+  --reference_image "path/to/reference.jpg" \
+  --prompt "a man <|image|> wearing a santa hat" \
+  --output_path "./outputs/generated.png"
 ```
 
-4. Model のダウンロード
-- Base Model: [StableDiffusion v1.5](https://huggingface.co/jyoung105/stable-diffusion-v1-5/tree/main) 
-- Pre-trained Model: [mit-han-lab/fastcomposer](https://huggingface.co/mit-han-lab/fastcomposer)
+### Evaluation
+
 ```bash
-root@xxxx: bash scripts/download_model.sh  # install stable diffusion
+# Evaluate Replication Rate using VLM
+python evaluate.py \
+  --reference_dir "path/to/references" \
+  --generated_dir "path/to/generated" \
+  --vlm_model "gemini-1.5-pro-002" \
+  --output_file "results.json"
 ```
 
-5. 学習・推論・評価
-```bash
-root@xxxx: poetry run python fastcomposer/train.py  # 学習
-root@xxxx: poetry run python fastcomposer/infer.py  # 推論
-root@xxxx: poetry run python fastcomposer/evaluate.py  # 評価
+## 📊 Evaluation Metrics
+
+We propose **Replication Rate (RR)** - a novel metric using Vision-Language Models (VLM) to quantify the copy-paste effect:
+
+```python
+RR(%) = (Number of Replicated Images / Total Images) × 100
 ```
 
+The VLM judges whether each generated image is a "natural variation" or "replication" of the reference image.
 
-### Wisteria 環境でのセットアップ方法
+## 🗂️ Dataset
 
-1. リポジトリをクローン
-```bash
-$ git clone git@github.com:hanoi0126/PersonalizedImageGeneration.git
-$ cd PersonalizedImageGeneration
-```
-
-2. Model のダウンロード
-```bash
-$ pjsub jobs/download.sh  # ダウンロードジョブを投入
-```
-
-3. 学習・推論
-- 学習の場合
-```bash
-$ pjsub jobs/run.sh  # 学習ジョブを投入
-[INFO] PJM 0000 pjsub Job 01234 submitted.
-```
-
-- 推論の場合
-```bash
-$ pjsub jobs/run_infer.sh  # 推論ジョブを投入
-[INFO] PJM 0000 pjsub Job 56789 submitted.
-```
+We use the [ffhq-fastcomposer](https://github.com/mit-han-lab/fastcomposer) dataset:
+- 70,000 image-text pairs from FFHQ
+- Training split used for additional learning
+- Custom evaluation set with 15 subjects × 30 prompts
 
 
+## 📝 License
 
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

@@ -1,8 +1,0 @@
-{
-  "[python]": {
-    "editor.formatOnType": true,
-    "editor.formatOnPaste": true,
-    "editor.formatOnSave": true
-  },
-  "python.analysis.extraPaths": ["./venv/lib/python3.10/site-packages"]
-}
